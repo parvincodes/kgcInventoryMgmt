@@ -25,6 +25,8 @@ export type Item = {
   mode: 'num' | 'lvl';
   min: number | null;
   target: number | null;
+  /** Set for base items: always on the shopping list, at this quantity or more. */
+  baseQty: number | null;
   expiryDate: string | null;
   currentNum: number;
   currentLevel: 'Full' | 'Half' | 'Low' | 'Out';
