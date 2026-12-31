@@ -95,6 +95,7 @@ function itemView(it: Item) {
     mode: it.mode,
     min: it.min_qty,
     target: it.target_qty,
+    baseQty: it.base_qty,
     expiryDate: it.expiry_date,
     currentNum: it.current_num,
     currentLevel: it.current_level,
@@ -235,6 +236,7 @@ function readItemBody(b: any) {
     mode,
     min: mode === 'num' ? num(b.min) : null,
     target: mode === 'num' ? num(b.target) : null,
+    baseQty: (num(b.baseQty) ?? 0) > 0 ? num(b.baseQty) : null,
     expiryDate: /^\d{4}-\d{2}-\d{2}$/.test(String(b.expiryDate || '')) ? String(b.expiryDate) : null,
     currentNum: num(b.currentNum) ?? 0,
     currentLevel: LEVELS.includes(b.currentLevel) ? b.currentLevel : 'Full',
@@ -247,9 +249,9 @@ app.post('/api/items', requireReviewer, route(async (req, res) => {
   const b = readItemBody(req.body ?? {});
   if (!b.name) return res.status(400).json({ error: 'Enter a name.' });
   const r = await sql(
-    `INSERT INTO items (catalog, name, location, unit, mode, min_qty, target_qty, expiry_date, current_num, current_level, store, brand)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ${ITEM_COLS}`,
-    [req.catalog, b.name, b.location, b.unit, b.mode, b.min, b.target, b.expiryDate, b.currentNum, b.currentLevel, b.store, b.brand]
+    `INSERT INTO items (catalog, name, location, unit, mode, min_qty, target_qty, expiry_date, current_num, current_level, store, brand, base_qty)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING ${ITEM_COLS}`,
+    [req.catalog, b.name, b.location, b.unit, b.mode, b.min, b.target, b.expiryDate, b.currentNum, b.currentLevel, b.store, b.brand, b.baseQty]
   );
   res.json(itemView(r.rows[0] as Item));
 }));
@@ -261,9 +263,9 @@ app.put('/api/items/:id', requireReviewer, route(async (req, res) => {
   const b = readItemBody({ ...itemView(cur), ...req.body });
   if (!b.name) return res.status(400).json({ error: 'Enter a name.' });
   const r = await sql(
-    `UPDATE items SET name = $1, location = $2, unit = $3, mode = $4, min_qty = $5, target_qty = $6, expiry_date = $7, store = $8, brand = $9, updated_at = now()
-     WHERE id = $10 AND catalog = $11 RETURNING ${ITEM_COLS}`,
-    [b.name, b.location, b.unit, b.mode, b.min, b.target, b.expiryDate, b.store, b.brand, id, req.catalog]
+    `UPDATE items SET name = $1, location = $2, unit = $3, mode = $4, min_qty = $5, target_qty = $6, expiry_date = $7, store = $8, brand = $9, base_qty = $10, updated_at = now()
+     WHERE id = $11 AND catalog = $12 RETURNING ${ITEM_COLS}`,
+    [b.name, b.location, b.unit, b.mode, b.min, b.target, b.expiryDate, b.store, b.brand, b.baseQty, id, req.catalog]
   );
   res.json(itemView(r.rows[0] as Item));
 }));

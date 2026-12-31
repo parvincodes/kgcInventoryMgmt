@@ -129,3 +129,44 @@ describe('reviewing the inventory and sending the list', () => {
     expect((await get(s, '/api/week')).body.boughtCount).toBe(1);
   });
 });
+
+describe('base items', () => {
+  it('adds a base item to every list at its base quantity, even when the count is fine', async () => {
+    const milk = await addItem(s, { name: 'Milk', location: 'Fridge', unit: 'litres', mode: 'num', min: 2, target: 4, currentNum: 10 });
+    await put(s, `/api/items/${milk.id}`, { baseQty: 3 });
+    await finishCount();
+    const names = (await get(s, '/api/list')).body.lines.map((l: any) => l.name);
+    expect(names).toContain('Milk');
+    const line = (await get(s, '/api/list')).body.lines.find((l: any) => l.name === 'Milk');
+    expect(line.qty).toBe(3);
+    expect(line.reason).toBe('Base item');
+  });
+
+  it('asks for the full refill when a base item is low and needs more than its base quantity', async () => {
+    const milk = await addItem(s, { name: 'Milk', location: 'Fridge', unit: 'litres', mode: 'num', min: 4, target: 10, currentNum: 0 });
+    await put(s, `/api/items/${milk.id}`, { baseQty: 3 });
+    await finishCount();
+    const line = (await get(s, '/api/list')).body.lines.find((l: any) => l.name === 'Milk');
+    expect(line.qty).toBe(10);
+    expect(line.reason).toBe('Have 0 · target 10');
+  });
+
+  it('keeps the base quantity when a low base item needs a smaller refill', async () => {
+    const milk = await addItem(s, { name: 'Milk', location: 'Fridge', unit: 'litres', mode: 'num', min: 4, target: 5, currentNum: 3 });
+    await put(s, `/api/items/${milk.id}`, { baseQty: 6 });
+    await finishCount();
+    const line = (await get(s, '/api/list')).body.lines.find((l: any) => l.name === 'Milk');
+    expect(line.qty).toBe(6);
+    expect(line.reason).toBe('Base item');
+  });
+
+  it('leaves a base item off the list once its base quantity is cleared', async () => {
+    const milk = await addItem(s, { name: 'Milk', location: 'Fridge', unit: 'litres', mode: 'num', min: 2, target: 4, currentNum: 10 });
+    await put(s, `/api/items/${milk.id}`, { baseQty: 3 });
+    await finishCount();
+    await put(s, `/api/items/${milk.id}`, { baseQty: '' });
+    await post(s, '/api/list/redraft');
+    const names = (await get(s, '/api/list')).body.lines.map((l: any) => l.name);
+    expect(names).not.toContain('Milk');
+  });
+});

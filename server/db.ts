@@ -148,6 +148,7 @@ ALTER TABLE sessions ADD COLUMN IF NOT EXISTS person_id BIGINT REFERENCES people
 ALTER TABLE people ADD COLUMN IF NOT EXISTS owner BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE items ADD COLUMN IF NOT EXISTS store TEXT;
 ALTER TABLE items ADD COLUMN IF NOT EXISTS brand TEXT;
+ALTER TABLE items ADD COLUMN IF NOT EXISTS base_qty DOUBLE PRECISION;
 `;
 
 /**
@@ -183,7 +184,7 @@ async function mergeDuplicateLines() {
 
 /** Columns for an item as the app reads them. The photo itself is left out, since it is large. */
 export const ITEM_COLS =
-  'id, catalog, name, location, unit, mode, min_qty, target_qty, over_bought, expiry_date, current_num, current_level, active, store, brand, (photo IS NOT NULL) AS has_photo';
+  'id, catalog, name, location, unit, mode, min_qty, target_qty, base_qty, over_bought, expiry_date, current_num, current_level, active, store, brand, (photo IS NOT NULL) AS has_photo';
 
 export type Item = {
   id: number;
@@ -194,6 +195,8 @@ export type Item = {
   mode: 'num' | 'lvl';
   min_qty: number | null;
   target_qty: number | null;
+  /** Set for base items: they go on every week's list at this quantity, or more when stock is low. */
+  base_qty: number | null;
   over_bought: number;
   expiry_date: string | null;
   current_num: number;

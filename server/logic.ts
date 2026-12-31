@@ -79,8 +79,13 @@ export async function draftList(s: Sql, week: Week) {
   const byItem = new Map(existing.map((l) => [l.item_id, l]));
   const keep = new Set<number>();
   for (const it of items) {
-    if (!isBelowMin(it)) continue;
-    const sug = suggestedQty(it);
+    // Base items go on every list at their base quantity, or more if a low count needs a bigger refill.
+    // Other items go on only when below minimum.
+    const base = it.base_qty ?? 0;
+    const refill = isBelowMin(it) ? suggestedQty(it) : 0;
+    if (base <= 0 && refill <= 0) continue;
+    const sug = Math.max(base, refill);
+    const reason = refill > base ? reasonFor(it) : 'Base item';
     const unit = it.mode === 'lvl' ? it.unit || 'pack' : it.unit;
     const prev = byItem.get(it.id);
     if (prev) {
@@ -89,7 +94,7 @@ export async function draftList(s: Sql, week: Week) {
       await s('UPDATE list_lines SET name = $1, unit = $2, reason = $3, suggested = $4, qty = $5 WHERE id = $6', [
         it.name,
         unit,
-        reasonFor(it),
+        reason,
         sug,
         qty,
         prev.id
@@ -98,7 +103,7 @@ export async function draftList(s: Sql, week: Week) {
     } else {
       const r = await s(
         'INSERT INTO list_lines (week_id, item_id, name, unit, reason, suggested, qty) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
-        [week.id, it.id, it.name, unit, reasonFor(it), sug, sug]
+        [week.id, it.id, it.name, unit, reason, sug, sug]
       );
       keep.add(r.rows[0].id);
     }

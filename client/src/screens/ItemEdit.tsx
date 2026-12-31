@@ -15,11 +15,26 @@ type Form = {
   target: string;
   trackExpiry: boolean;
   expiryDate: string;
+  alwaysOn: boolean;
+  baseQty: string;
 };
 
 type Identified = { demo: boolean; name: string | null; unit: string; confidence: 'high' | 'low' };
 
-const empty: Form = { name: '', location: 'Shelves', store: '', brand: '', unit: '', mode: 'num', min: '', target: '', trackExpiry: false, expiryDate: '' };
+const empty: Form = {
+  name: '',
+  location: 'Shelves',
+  store: '',
+  brand: '',
+  unit: '',
+  mode: 'num',
+  min: '',
+  target: '',
+  trackExpiry: false,
+  expiryDate: '',
+  alwaysOn: false,
+  baseQty: ''
+};
 
 export default function ItemEdit() {
   const { id } = useParams();
@@ -51,7 +66,9 @@ export default function ItemEdit() {
         min: it.min == null ? '' : String(it.min),
         target: it.target == null ? '' : String(it.target),
         trackExpiry: !!it.expiryDate,
-        expiryDate: it.expiryDate ?? ''
+        expiryDate: it.expiryDate ?? '',
+        alwaysOn: it.baseQty != null,
+        baseQty: it.baseQty == null ? '' : String(it.baseQty)
       });
     });
   }, [id, isNew]);
@@ -115,8 +132,15 @@ export default function ItemEdit() {
     if (f!.mode === 'num' && f!.min !== '' && f!.target !== '' && Number(f!.target) < Number(f!.min)) {
       return setError('Target should be at least the minimum.');
     }
+    if (f!.alwaysOn && !(Number(f!.baseQty) > 0)) {
+      return setError('Enter how many go on the list each week.');
+    }
     setBusy(true);
-    const body = { ...f!, expiryDate: f!.trackExpiry ? f!.expiryDate : '' };
+    const body = {
+      ...f!,
+      expiryDate: f!.trackExpiry ? f!.expiryDate : '',
+      baseQty: f!.alwaysOn ? f!.baseQty : ''
+    };
     try {
       if (isNew) {
         const created = await api<Item>('/api/items', { body });
@@ -225,6 +249,21 @@ export default function ItemEdit() {
         ) : (
           <p className="muted small" style={{ marginTop: 8, lineHeight: 1.5 }}>Goes on the list when counted as Low or Out.</p>
         )}
+        <div className="card" style={{ padding: 0, marginTop: 18 }}>
+          <button type="button" className="toggle-row" onClick={() => set({ alwaysOn: !f.alwaysOn })}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontWeight: 500 }}>Always on the shopping list</span>
+              <span className="muted small">Added every week, and topped up to target when low</span>
+            </span>
+            <Switch on={f.alwaysOn} />
+          </button>
+          {f.alwaysOn && (
+            <div style={{ padding: '0 14px 14px' }}>
+              <label htmlFor="baseQty" className="label">Minimum quantity each week</label>
+              <input id="baseQty" className="input" type="number" inputMode="decimal" min={0} value={f.baseQty} onChange={(e) => set({ baseQty: e.target.value })} />
+            </div>
+          )}
+        </div>
         <div className="card" style={{ padding: 0, marginTop: 18 }}>
           <button type="button" className="toggle-row" onClick={() => set({ trackExpiry: !f.trackExpiry })}>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
